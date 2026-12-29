@@ -1,0 +1,43 @@
+# Keeps the sponsors list in README.md up to date.
+#
+# Needs the Actions secret SPONSORS_TOKEN: a classic personal access token of
+# this account with read:user and read:org only. GITHUB_TOKEN cannot read the
+# account's sponsorships; it is used only to push the README.
+#
+# GitHub turns the schedule off after 60 days without activity in a public
+# repository. If that happens, enable the workflow again on the Actions tab.
+name: sponsors
+
+on:
+  schedule:
+    - cron: '17 21 * * *' # 06:17 in Japan
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sponsors
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - name: Update the list
+        env:
+          GH_TOKEN: ${{ secrets.SPONSORS_TOKEN }}
+        run: python3 scripts/update_sponsors.py
+      - name: Push the change, if any
+        run: |
+          if git diff --quiet -- README.md; then
+            echo 'No change.'
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'docs: Sponsors の一覧を更新する' -- README.md
+          git push origin HEAD:main
